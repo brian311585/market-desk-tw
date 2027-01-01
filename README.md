@@ -64,6 +64,19 @@ python3 -m http.server 8080
 ```
 接著於瀏覽器開啟 `http://localhost:8080`。
 
+## 即時與外部資料整合（TWSE + Firecrawl v2）
+
+- **TWSE 官方開放資料（免金鑰）**：`scripts/fetch_market_data.py` 會定時抓取加權指數、三大法人買賣超、融資融券、處置股與 20 檔指標股報價/五檔，輸出至 `data/live_snapshot.json`。
+- **Firecrawl v2 API（需設定金鑰）**：`scripts/fetch_firecrawl_data.py` 會呼叫 Firecrawl `/v2/scrape` 與 `/v2/search`，自動整合：
+  1. **MOPS 自結公告**：擷取最新台股自結 EPS 公告並合併至「自結追蹤」頁籤（附原始來源連結）。
+  2. **TAIFEX 期權統計**：擷取三大法人台指期未平倉結構並更新至「盤後籌碼」。
+  3. **財經新聞與指定網頁摘要**：擷取當日台股財經新聞，並支援透過 `custom_urls` 參數抓取任意指定網址。
+
+### 啟用 Firecrawl 自動更新步驟
+1. 前往本 repo 的 **Settings → Secrets and variables → Actions**。
+2. 新增 Repository secret：名稱 `FIRECRAWL_API_KEY`，值為你的 Firecrawl API Key。
+3. 前往 **Actions → Update TWSE Market Data → Run workflow**（可選填逗號分隔的 `custom_urls`），執行完成後即會更新 `data/firecrawl_snapshot.json` 並自動重新部署 GitHub Pages。
+
 ## 聲明
 
 本專案為純前端靜態示範版，頁面顯示之行情、Tick、選擇權曝險、籌碼、處置與自結資料均為前端確定性模擬與範例快照，僅供介面架構學習、功能展示與研究參考，不構成任何投資建議。

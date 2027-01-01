@@ -1,0 +1,17 @@
+{
+  "updatedAt": null,
+  "source": "Firecrawl v2 API (/scrape & /search)",
+  "configured": false,
+  "status": {
+    "mops": "待設定 FIRECRAWL_API_KEY",
+    "taifex": "待設定 FIRECRAWL_API_KEY",
+    "news": "待設定 FIRECRAWL_API_KEY"
+  },
+  "mopsSelfReports": [],
+  "taifex": {
+    "sourceUrl": "https://www.taifex.com.tw/cht/3/futContractsDate",
+    "date": "",
+    "futuresOi": []
+  },
+  "newsAndPages": []
+}

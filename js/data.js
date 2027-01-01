@@ -173,6 +173,26 @@ function applyLiveSnapshot(snapshot) {
   return true;
 }
 
+let FIRECRAWL_SNAPSHOT = null;
+
+function applyFirecrawlSnapshot(fc) {
+  if (!fc || typeof fc !== 'object') return false;
+  FIRECRAWL_SNAPSHOT = fc;
+
+  if (Array.isArray(fc.mopsSelfReports) && fc.mopsSelfReports.length) {
+    const existingCodes = new Set(fc.mopsSelfReports.map((x) => x.code));
+    const kept = SELF_REPORTS_DATA.filter((x) => !existingCodes.has(x.code));
+    SELF_REPORTS_DATA.length = 0;
+    SELF_REPORTS_DATA.push(...fc.mopsSelfReports, ...kept);
+  }
+
+  if (fc.taifex && Array.isArray(fc.taifex.futuresOi) && fc.taifex.futuresOi.length) {
+    CHIPS_DATA.futuresOi = fc.taifex.futuresOi;
+  }
+
+  return true;
+}
+
 function generateReplayDataset(code, dateStr) {
   const realQuote = LIVE_SNAPSHOT && LIVE_SNAPSHOT.quotes ? LIVE_SNAPSHOT.quotes[code] : null;
   const info = STOCK_CATALOG[code] || {

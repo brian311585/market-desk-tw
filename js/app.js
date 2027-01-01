@@ -519,6 +519,7 @@ function renderSelfReportsView() {
         <div class="info-banner"><span>預估全年 EPS 算式</span><strong class="mono">${item.formula}</strong></div>
         <div class="info-banner"><span>參考股價 / 預估 PE</span><strong class="mono">${item.price} 元 / ${item.estPe ? item.estPe + ' 倍' : '不適用'}</strong></div>
         <p style="font-size:13px;line-height:1.7;color:var(--text-soft);margin-bottom:0">${item.summary}</p>
+        ${item.sourceUrl ? `<div style="margin-top:12px"><a href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">查看原始公告來源 ↗</a></div>` : ''}
       `;
       openModal('modal-generic');
     });
@@ -905,6 +906,60 @@ function updateChipsKpis() {
   }
 }
 
+function renderFirecrawlNews() {
+  const listEl = $('#firecrawl-news-list');
+  const badgeEl = $('#firecrawl-status-badge');
+  const subEl = $('#firecrawl-news-subtitle');
+  if (!listEl) return;
+
+  const fc = FIRECRAWL_SNAPSHOT;
+  if (!fc || !fc.newsAndPages || !fc.newsAndPages.length) {
+    if (badgeEl) {
+      badgeEl.textContent = fc && fc.configured === false ? '待設定 API Key' : 'Firecrawl 已連線（尚無資料）';
+      badgeEl.className = 'badge badge-amber';
+    }
+    listEl.innerHTML = `<div class="info-banner" style="margin:0;color:var(--muted)">
+      尚未抓取 Firecrawl 資料。請在 GitHub Repo 的 <code>Settings → Secrets → Actions</code> 新增 <code>FIRECRAWL_API_KEY</code>，接著執行 <code>Update TWSE Market Data</code> 工作流，即會自動更新 MOPS 自結公告、TAIFEX 期權統計與財經新聞摘要。
+    </div>`;
+    return;
+  }
+
+  if (badgeEl) {
+    badgeEl.textContent = `Firecrawl · 已擷取 ${fc.newsAndPages.length} 則`;
+    badgeEl.className = 'badge badge-green';
+  }
+  if (subEl && fc.updatedAt) {
+    subEl.textContent = `由 Firecrawl v2 API (/scrape & /search) 自動更新 · 最後更新 ${fc.updatedAt}`;
+  }
+
+  listEl.innerHTML = fc.newsAndPages
+    .map(
+      (n) => `<a href="${n.url}" target="_blank" rel="noopener noreferrer" class="info-banner" style="margin:0;display:block;text-decoration:none;transition:border-color .15s">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+          <strong style="color:var(--text)">${n.title}</strong>
+          <span class="badge ${n.category === '指定網址' ? 'badge-accent' : 'badge-blue'}">${n.category}</span>
+        </div>
+        <div style="color:var(--muted);font-size:12px;line-height:1.5">${n.summary || ''}</div>
+      </a>`
+    )
+    .join('');
+}
+
+async function fetchFirecrawlSnapshot() {
+  try {
+    const res = await fetch(`./data/firecrawl_snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const fc = await res.json();
+    applyFirecrawlSnapshot(fc);
+    renderFirecrawlNews();
+    return true;
+  } catch (err) {
+    console.warn('Firecrawl snapshot unavailable:', err);
+    renderFirecrawlNews();
+    return false;
+  }
+}
+
 async function fetchLiveSnapshot(reloadCurrent = false) {
   try {
     const res = await fetch(`./data/live_snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -913,15 +968,18 @@ async function fetchLiveSnapshot(reloadCurrent = false) {
     applyLiveSnapshot(snapshot);
     updateLiveStatusUI(snapshot, true);
     updateChipsKpis();
+    await fetchFirecrawlSnapshot();
     if (reloadCurrent && state.dataset) {
       loadReplay(state.dataset.stock.code, snapshot.marketDate || state.dataset.date, 13 * 3600 + 30 * 60);
       renderChipsView();
       renderDispositionView();
+      renderSelfReportsView();
     }
     return true;
   } catch (err) {
     console.warn('Live snapshot unavailable, using built-in demo data:', err);
     updateLiveStatusUI(null, false);
+    await fetchFirecrawlSnapshot();
     return false;
   }
 }
@@ -935,11 +993,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshBtn.addEventListener('click', () => fetchLiveSnapshot(true));
   }
 
-  // Load real TWSE snapshot first, then render replay anchored to real closing quote & 5-level book
+  // Load real TWSE & Firecrawl snapshots first
   const ok = await fetchLiveSnapshot(false);
   const initialDate = ok && LIVE_SNAPSHOT && LIVE_SNAPSHOT.marketDate ? LIVE_SNAPSHOT.marketDate : $('#select-day').value;
   loadReplay('2330', initialDate, ok ? 13 * 3600 + 30 * 60 : 10 * 3600);
   updateChipsKpis();
+  renderFirecrawlNews();
 
   const hashView = window.location.hash.replace(/^#\/?/, '');
   const validViews = ['replay', 'live', 'atm', 'atm-research', 'chips', 'disposition', 'self-reports'];

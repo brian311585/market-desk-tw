@@ -7,6 +7,12 @@ on:
     # Post-market close institutional & margin summary at 17:30 TST (09:30 UTC)
     - cron: "30 9 * * 1-5"
   workflow_dispatch:
+    inputs:
+      custom_urls:
+        description: "選填：以逗號分隔的財經網頁網址（透過 Firecrawl /v2/scrape 擷取）"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -26,14 +32,20 @@ jobs:
       - name: Fetch official TWSE market snapshot
         run: python3 scripts/fetch_market_data.py
 
-      - name: Commit updated snapshot if changed
+      - name: Enrich with Firecrawl v2 (MOPS / TAIFEX / News & custom URLs)
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          FIRECRAWL_CUSTOM_URLS: ${{ inputs.custom_urls }}
+        run: python3 scripts/fetch_firecrawl_data.py
+
+      - name: Commit updated snapshots if changed
         run: |
-          if git diff --quiet data/live_snapshot.json; then
+          if git diff --quiet data/live_snapshot.json data/firecrawl_snapshot.json; then
             echo "No changes in market data."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/live_snapshot.json
-          git commit -m "chore(data): update TWSE live market snapshot"
+          git add data/live_snapshot.json data/firecrawl_snapshot.json
+          git commit -m "chore(data): update TWSE & Firecrawl market snapshots"
           git push
