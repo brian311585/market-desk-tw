@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>盤後回放 · 市場工作台 Market Desk</title>
+  <meta name="description" content="台股盤後回放、實盤回放、五檔掛量、逐筆成交與大小單分佈、選擇權 ATM / GEX / VEX、盤後籌碼、處置預測與自結追蹤工作台。">
+  <meta name="theme-color" content="#101a26">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111925' stroke='%23b9a0ff' stroke-width='2'/%3E%3Cpath d='M16 7l9 9-9 9-9-9z' fill='none' stroke='%23b9a0ff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23b9a0ff'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/modules.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/replay" id="brand-link">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-text">
+          <span class="brand-title">市場工作台</span>
+          <span class="brand-sub">MARKET DESK</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="主導覽選單">
+        <button class="nav-item active" data-view="replay" id="nav-replay">盤後回放</button>
+        <button class="nav-item" data-view="live" id="nav-live">實盤回放</button>
+        <button class="nav-item" data-view="atm" id="nav-atm">選擇權 ATM</button>
+        <button class="nav-item" data-view="atm-research" id="nav-atm-research">ATM 波動研究</button>
+
+        <div class="nav-dropdown">
+          <button class="nav-item" id="nav-chips-btn" aria-expanded="false" aria-haspopup="true">
+            盤後籌碼 <span aria-hidden="true" style="font-size:10px">▾</span>
+          </button>
+          <div class="dropdown-menu hidden" id="nav-chips-menu" role="menu">
+            <button class="dropdown-item" data-chips-section="overview">總覽</button>
+            <button class="dropdown-item" data-chips-section="spot">三大法人現貨</button>
+            <button class="dropdown-item" data-chips-section="futures">臺股期貨與選擇權</button>
+            <button class="dropdown-item" data-chips-section="credit">信用交易</button>
+          </div>
+        </div>
+
+        <button class="nav-item" data-view="disposition" id="nav-disposition">處置預測</button>
+        <button class="nav-item" data-view="self-reports" id="nav-self-reports">自結追蹤</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="btn btn-ghost btn-sm" id="btn-app-install">APP安裝</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="status-strip">
+    <div class="status-strip-inner">
+      <span><span class="status-dot ok"></span><span id="status-mode-label">歷史行情</span></span>
+      <button class="status-pill interactive" id="btn-data-source">Shioaji 模擬回放</button>
+      <button class="status-link" id="btn-xq-def">XQ 單別定義 ↗</button>
+      <button class="status-pill interactive" id="btn-data-status">資料狀態 · 更新正常 ▾</button>
+      <span class="demo-badge" title="此靜態版本使用內建高擬真模擬資料，無需後端即可直接分享與體驗全部功能">離線示範版</span>
+    </div>
+  </div>
+
+  <main class="page-container">
+    <!-- ==================== VIEW: REPLAY & LIVE ==================== -->
+    <section id="view-replay" class="app-view">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow" id="replay-eyebrow">INTRADAY PLAYBACK</p>
+          <h1 id="replay-heading">看見每一次價量變化</h1>
+          <p class="page-hero-desc" id="replay-desc">五檔、逐筆成交與多週期 K 線，沿著同一條時間軸回放。</p>
+        </div>
+
+        <div class="selector-bar" id="replay-selector-bar">
+          <div class="field">
+            <label for="input-stock-code">股票代碼</label>
+            <input type="text" id="input-stock-code" class="input mono" value="2330" list="stock-datalist" style="width:108px">
+            <datalist id="stock-datalist">
+              <option value="2330">台積電</option>
+              <option value="2317">鴻海</option>
+              <option value="2454">聯發科</option>
+              <option value="2382">廣達</option>
+              <option value="2603">長榮</option>
+              <option value="3231">緯創</option>
+              <option value="2881">富邦金</option>
+              <option value="5388">中磊</option>
+            </datalist>
+          </div>
+          <div class="field replay-only">
+            <label for="select-year">年份</label>
+            <select id="select-year" class="select"></select>
+          </div>
+          <div class="field replay-only">
+            <label for="select-month">月份</label>
+            <select id="select-month" class="select"></select>
+          </div>
+          <div class="field replay-only">
+            <label for="select-day">交易日</label>
+            <select id="select-day" class="select"></select>
+          </div>
+          <div class="field live-only hidden">
+            <label for="select-live-date">實盤收集日期</label>
+            <select id="select-live-date" class="select">
+              <option value="2026-12-31">2026-12-31（收盤保留）</option>
+              <option value="2026-12-30">2026-12-30</option>
+              <option value="2026-12-29">2026-12-29</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btn-load-replay" style="height:38px">載入回放 ↗</button>
+          <button class="btn live-only hidden" id="btn-watchlist-modal" style="height:38px">今日訂閱清單 ↗</button>
+        </div>
+      </div>
+
+      <div class="selector-meta">
+        <span id="replay-meta-left">2330 台積電 · 2026-12-31 ｜ 已載入高擬真 Tick／五檔資料</span>
+        <span>盤後最新 Tick：<strong class="mono" style="color:var(--blue)">2026/12/31</strong></span>
+      </div>
+
+      <!-- 4 KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">最新成交價</span>
+            <span class="kpi-tag" id="kpi-code">2330</span>
+          </div>
+          <div class="kpi-value" id="kpi-price">--</div>
+          <div class="kpi-meta" id="kpi-price-meta">平盤價 --</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">累積成交量</span>
+          </div>
+          <div class="kpi-value"><span id="kpi-vol">0</span><span class="kpi-unit">張</span></div>
+          <div class="kpi-meta" id="kpi-vol-meta">0 筆成交 · 資料揭示累積量</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">五檔委買 / 委賣</span>
+          </div>
+          <div class="kpi-value">
+            <span class="up" id="kpi-bid-sum">0</span>
+            <span style="color:var(--muted);font-weight:400;margin:0 4px">/</span>
+            <span class="down" id="kpi-ask-sum">0</span>
+          </div>
+          <div class="kpi-meta" id="kpi-ob-ratio">委買 --% · 委賣 --%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">回放時間</span>
+            <span class="kpi-tag" id="kpi-status">已暫停</span>
+          </div>
+          <div class="kpi-value" id="kpi-time">09:00:00</div>
+          <div class="kpi-meta" id="kpi-progress">0 / 0 筆行情</div>
+        </div>
+      </div>
+
+      <!-- Main Grid: K-line + Trades -->
+      <div class="replay-main-grid" id="replay-main-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" id="kline-title">1 分 K 線</h2>
+              <p class="panel-subtitle" id="kline-subtitle">載入中...</p>
+            </div>
+            <div class="chart-toolbar">
+              <div class="segmented" role="group" aria-label="K線週期">
+                <button class="seg-btn active" data-interval="1">1K</button>
+                <button class="seg-btn" data-interval="5">5K</button>
+                <button class="seg-btn" data-interval="15">15K</button>
+                <button class="seg-btn live-only hidden" data-interval="60">60K</button>
+                <button class="seg-btn live-only hidden" data-interval="D">日K</button>
+              </div>
+              <button class="btn btn-sm" id="btn-expand-chart">放大檢視</button>
+            </div>
+          </div>
+
+          <div class="chart-readout">
+            <div class="chart-legend">
+              <span><span class="legend-dot" style="background:var(--red)"></span>上漲</span>
+              <span><span class="legend-dot" style="background:var(--green)"></span>下跌</span>
+              <span><span class="legend-dot" style="background:var(--muted)"></span>零量平 K</span>
+              <span><span class="legend-dot" style="background:var(--blue)"></span>當日均價</span>
+            </div>
+            <div class="mono" id="kline-ohlc">成交均價 <strong class="text-blue" id="kline-vwap">--</strong></div>
+          </div>
+
+          <div class="chart-canvas-wrap" id="kline-wrap">
+            <canvas id="canvas-kline"></canvas>
+          </div>
+
+          <div class="session-dates" id="session-dates"></div>
+
+          <!-- Playback Controls -->
+          <div class="playback-bar">
+            <div class="playback-row">
+              <div class="transport-group">
+                <button class="btn btn-sm" id="btn-pb-open">回到開盤</button>
+                <button class="btn btn-sm" id="btn-pb-prev">上一筆行情</button>
+                <button class="btn btn-primary btn-sm" id="btn-pb-play">▶ 播放回放</button>
+                <button class="btn btn-sm" id="btn-pb-next">下一筆行情</button>
+                <button class="btn btn-sm" id="btn-pb-next-trade">下一筆成交</button>
+              </div>
+
+              <div class="transport-group">
+                <label for="select-speed" style="font-size:12px;color:var(--muted)">速度</label>
+                <select id="select-speed" class="select select-sm mono">
+                  <option value="1">1×</option>
+                  <option value="3" selected>3×</option>
+                  <option value="5">5×</option>
+                  <option value="10">10×</option>
+                  <option value="20">20×</option>
+                  <option value="60">60×</option>
+                </select>
+                <input type="text" id="input-jump-time" class="input input-sm mono" value="10:00:00" placeholder="HH:MM:SS" style="width:94px">
+                <button class="btn btn-sm" id="btn-jump-time">跳轉</button>
+              </div>
+            </div>
+
+            <div class="playback-row">
+              <div class="jump-group">
+                <button class="btn btn-xs mono" data-shift="-60">−60s</button>
+                <button class="btn btn-xs mono" data-shift="-15">−15s</button>
+                <button class="btn btn-xs mono" data-shift="-5">−5s</button>
+                <button class="btn btn-xs mono" data-shift="+5">+5s</button>
+                <button class="btn btn-xs mono" data-shift="+15">+15s</button>
+                <button class="btn btn-xs mono" data-shift="+60">+60s</button>
+              </div>
+              <span style="font-size:11.5px;color:var(--muted)">支援拖曳時間軸同步所有面板</span>
+            </div>
+
+            <div class="timeline-wrap">
+              <span class="mono" style="font-size:11.5px;color:var(--muted)">08:30</span>
+              <input type="range" id="timeline-slider" class="timeline-slider" min="0" max="100" value="0">
+              <span class="mono" style="font-size:11.5px;color:var(--muted)">13:30</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trades & Trial Match Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">成交與試撮明細</h2>
+              <p class="panel-subtitle" id="trades-subtitle">開盤迄今完整成交，由舊到新排列</p>
+            </div>
+            <div class="segmented" role="tablist">
+              <button class="seg-btn active" data-trade-tab="trade" id="tab-trade">成交明細</button>
+              <button class="seg-btn" data-trade-tab="trial" id="tab-trial">試撮明細</button>
+            </div>
+          </div>
+
+          <div class="trades-toolbar">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="badge badge-accent mono" id="trades-count">0 筆</span>
+              <select id="select-trade-filter" class="select select-sm">
+                <option value="all">全部成交</option>
+                <option value="big">大單及特大單</option>
+                <option value="xl">僅特大單</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-xs" id="btn-trades-top">最早</button>
+              <button class="btn btn-xs" id="btn-trades-bottom">最新</button>
+            </div>
+          </div>
+
+          <div class="trades-scroll" id="trades-scroll">
+            <table class="data-table" id="trades-table">
+              <thead id="trades-thead"></thead>
+              <tbody id="trades-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Grid: 5-Level Order Book + Trade Size Distribution -->
+      <div class="replay-bottom-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">五檔掛量</h2>
+              <p class="panel-subtitle">即時揭示最佳五檔委買 / 委賣與增減量</p>
+            </div>
+            <span class="badge badge-muted mono" id="ob-spread">價差 --</span>
+          </div>
+
+          <table class="orderbook-table">
+            <thead>
+              <tr>
+                <th>增減</th>
+                <th>委買量</th>
+                <th class="center">買價</th>
+                <th class="center">賣價</th>
+                <th>委賣量</th>
+                <th>增減</th>
+              </tr>
+            </thead>
+            <tbody id="orderbook-tbody"></tbody>
+          </table>
+
+          <div class="ratio-bar">
+            <div class="ratio-bar-bid" id="ob-bar-bid" style="width:50%"></div>
+            <div class="ratio-bar-ask" id="ob-bar-ask" style="width:50%"></div>
+          </div>
+          <div class="ratio-labels">
+            <span class="up" id="ob-bid-label">委買 --%</span>
+            <span class="down" id="ob-ask-label">委賣 --%</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">成交分佈（XQ 大小單）</h2>
+              <p class="panel-subtitle" id="dist-subtitle">依開盤價適用分級門檻統計金額（萬元）</p>
+            </div>
+            <div class="segmented" role="group" aria-label="近期統計視窗">
+              <button class="seg-btn" data-dist-win="5">5 分鐘</button>
+              <button class="seg-btn" data-dist-win="10">10 分鐘</button>
+              <button class="seg-btn active" data-dist-win="15">15 分鐘</button>
+              <button class="seg-btn" data-dist-win="30">30 分鐘</button>
+            </div>
+          </div>
+
+          <div class="dist-split-grid">
+            <div class="dist-card">
+              <div class="dist-bar-label">
+                <span>大戶單（特大單＋大單）</span>
+                <span class="mono" id="dist-big-pct">--%</span>
+              </div>
+              <div class="ratio-bar" style="margin:0">
+                <div class="ratio-bar-bid" id="dist-big-buy" style="width:50%"></div>
+                <div class="ratio-bar-ask" id="dist-big-sell" style="width:50%"></div>
+              </div>
+            </div>
+            <div class="dist-card">
+              <div class="dist-bar-label">
+                <span>散戶單（小單）</span>
+                <span class="mono" id="dist-small-pct">--%</span>
+              </div>
+              <div class="ratio-bar" style="margin:0">
+                <div class="ratio-bar-bid" id="dist-small-buy" style="width:50%"></div>
+                <div class="ratio-bar-ask" id="dist-small-sell" style="width:50%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div>
+              <h3 style="margin:0 0 8px;font-size:13px;color:var(--text-soft)">單別分析 · 開盤迄今（萬元）</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="dist-table-total">
+                  <thead>
+                    <tr>
+                      <th>單別</th>
+                      <th class="num">買進</th>
+                      <th class="num">賣出</th>
+                      <th class="num">差額</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 8px;font-size:13px;color:var(--text-soft)" id="dist-recent-title">單別分析 · 近 15 分鐘（萬元）</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="dist-table-recent">
+                  <thead>
+                    <tr>
+                      <th>單別</th>
+                      <th class="num">買進</th>
+                      <th class="num">賣出</th>
+                      <th class="num">差額</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="dist-donut-row">
+            <div class="dist-donut-wrap">
+              <canvas id="canvas-dist-donut"></canvas>
+            </div>
+            <div id="dist-donut-legend" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:12.5px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: OPTIONS ATM ==================== -->
+    <section id="view-atm" class="app-view hidden">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow">TAIEX FUTURES · FULL SESSION</p>
+          <h1>選擇權 ATM · 台指全日盤</h1>
+          <p class="page-hero-desc">TXF 近月期貨 K 線、價平和、時間價值、ATM IV、GEX / VEX 與關鍵 Flip 價位觀察。</p>
+        </div>
+        <div class="check-group">
+          <label><input type="checkbox" id="atm-toggle-ma" checked> 均線 (MA5)</label>
+          <label><input type="checkbox" id="atm-toggle-flip" checked> 顯示 Gamma Flip / GEX+ Flip</label>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">最新成交價（TXF202701）</span>
+          <div class="kpi-value up" id="atm-kpi-price">38,366</div>
+          <div class="kpi-meta">到期日 2027-01-20</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">加權指數 / 上櫃指數</span>
+          <div class="kpi-value">38,835<span class="kpi-unit">.27</span></div>
+          <div class="kpi-meta">TPEx 上櫃指數 302.22</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">ATM 價平和 / 時間價值</span>
+          <div class="kpi-value text-accent" id="atm-kpi-straddle">578</div>
+          <div class="kpi-meta">時間價值估計 4,049</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Gamma Flip / GEX+ Flip</span>
+          <div class="kpi-value text-amber" id="atm-kpi-flip">38,180</div>
+          <div class="kpi-meta">GEX+ Flip 38,245</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">TXF202701 分 K 線與 Flip 基準</h2>
+            <p class="panel-subtitle">含 VWAP 藍線、可選均線與 Gamma Flip 水平線</p>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="canvas-atm-kline"></canvas>
+        </div>
+      </div>
+
+      <div class="subchart-grid">
+        <div class="subchart-card">
+          <h3 style="margin:0 0 8px;font-size:14px">價平和 (ATM Straddle)</h3>
+          <div class="chart-canvas-wrap xs"><canvas id="canvas-atm-straddle"></canvas></div>
+        </div>
+        <div class="subchart-card">
+          <h3 style="margin:0 0 8px;font-size:14px">ATM 隱含波動率 (IV %)</h3>
+          <div class="chart-canvas-wrap xs"><canvas id="canvas-atm-iv"></canvas></div>
+        </div>
+        <div class="subchart-card">
+          <h3 style="margin:0 0 8px;font-size:14px">GEX / GEX+ 盤中曝險變化</h3>
+          <div class="chart-canvas-wrap xs"><canvas id="canvas-atm-gex"></canvas></div>
+        </div>
+        <div class="subchart-card">
+          <h3 style="margin:0 0 8px;font-size:14px">VEX 盤中變化</h3>
+          <div class="chart-canvas-wrap xs"><canvas id="canvas-atm-vex"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: ATM RESEARCH ==================== -->
+    <section id="view-atm-research" class="app-view hidden">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow">VOLATILITY & EXPOSURE LAB</p>
+          <h1>ATM 波動研究與曝險地圖</h1>
+          <p class="page-hero-desc">拆解選擇權造市商 Gamma / Vanna 曝險結構，協助判斷波動收斂或放大區間。</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-export-research-csv">下載盤中數據 CSV</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">ATM IV</span>
+          <div class="kpi-value text-accent">19.56<span class="kpi-unit">%</span></div>
+          <div class="kpi-meta">Black-76 模型反推</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">GEX (淨 Gamma 曝險)</span>
+          <div class="kpi-value up">+35.2</div>
+          <div class="kpi-meta">正值代表造市商高賣低買抑波</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">VEX (淨 Vanna 曝險)</span>
+          <div class="kpi-value down">-0.84</div>
+          <div class="kpi-meta">波動變化引起的 Delta 對沖流量</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">GEX+ (β=1 綜合)</span>
+          <div class="kpi-value text-accent">+34.36</div>
+          <div class="kpi-meta">Gamma Flip: 38,180</div>
+        </div>
+      </div>
+
+      <div class="subchart-grid" style="margin-top:0;margin-bottom:16px">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">各履約價 GEX 曝險分布</h2>
+              <p class="panel-subtitle">紅色正曝險（支撐/阻力吸震），綠色負曝險（助漲助跌）</p>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap sm"><canvas id="canvas-res-gex"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">各履約價 VEX 曝險分布</h2>
+              <p class="panel-subtitle">觀察 IV 升降時潛在對沖方向集中履約價</p>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap sm"><canvas id="canvas-res-vex"></canvas></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title" style="margin-bottom:12px">指標公式與判讀說明</h2>
+        <div class="accordion-item">
+          <button class="accordion-trigger" data-acc>GEX（Gamma Exposure）怎麼解讀？ <span>▾</span></button>
+          <div class="accordion-content">當市場位於 Gamma Flip 之上且整體 GEX 為正時，造市商為維持 Delta 中性會傾向「漲時賣出期貨、跌時買回期貨」，使盤勢趨向區間震盪與波動收斂；反之若跌破 Flip 且 GEX 轉負，則易形成順勢加速波動。</div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" data-acc>VEX（Vanna Exposure）與波動率的關係？ <span>▾</span></button>
+          <div class="accordion-content hidden">Vanna 衡量標的價格變動或隱含波動率（IV）變動對 Delta 的交叉影響。事件過後若 IV 快速下滑（IV Crush），正 VEX 區域可能釋放出買盤對沖動能。</div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" data-acc>GEX+（整合指標）計算假設 <span>▾</span></button>
+          <div class="accordion-content hidden">以 `GEX+ = GEX + β × VEX`（預設 `β = 1`）作為綜合對沖壓力參考指標，協助在盤中 IV 與價格同步移動時避免單看 Gamma 的盲點。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: POST-MARKET CHIPS ==================== -->
+    <section id="view-chips" class="app-view hidden">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow">AFTER HOURS · MARKET POSITIONING</p>
+          <h1>盤後籌碼 · 法人與總經</h1>
+          <p class="page-hero-desc">三大法人現貨買賣超、台指期貨未平倉、信用交易與美國重要總經行事曆。</p>
+        </div>
+        <div class="segmented" id="chips-tabs">
+          <button class="seg-btn active" data-chips-tab="overview">總覽</button>
+          <button class="seg-btn" data-chips-tab="spot">三大法人現貨</button>
+          <button class="seg-btn" data-chips-tab="futures">臺股期貨與選擇權</button>
+          <button class="seg-btn" data-chips-tab="credit">信用交易</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">加權指數 TAIEX</span>
+          <div class="kpi-value up">38,835.27</div>
+          <div class="kpi-meta">+182.45 (+0.47%) · 成交 4,682.5 億</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">櫃買指數 TPEx</span>
+          <div class="kpi-value down">302.22</div>
+          <div class="kpi-meta">-1.14 (-0.38%) · 成交 1,128.4 億</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">三大法人現貨合計</span>
+          <div class="kpi-value up">+243.8<span class="kpi-unit">億</span></div>
+          <div class="kpi-meta">外資 +212.5 億 · 投信 +43.4 億</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">外資台指期淨部位</span>
+          <div class="kpi-value down">-32,730<span class="kpi-unit">口</span></div>
+          <div class="kpi-meta">日變動 +1,840 口</div>
+        </div>
+      </div>
+
+      <div class="two-col-grid" style="margin-bottom:16px">
+        <div class="panel chips-section" data-chips-sec="spot">
+          <h2 class="panel-title" style="margin-bottom:10px">三大法人現貨買賣超（億元）</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="table-chips-spot">
+              <thead><tr><th>法人</th><th class="num">買進</th><th class="num">賣出</th><th class="num">買賣超</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel chips-section" data-chips-sec="futures">
+          <h2 class="panel-title" style="margin-bottom:10px">期貨與選擇權未平倉（口）</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="table-chips-futures">
+              <thead><tr><th>項目</th><th class="num">多方</th><th class="num">空方</th><th class="num">淨額</th><th class="num">增減</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="panel chips-section" data-chips-sec="credit">
+          <h2 class="panel-title" style="margin-bottom:10px">信用交易指標</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="table-chips-credit">
+              <thead><tr><th>指標</th><th class="num">數值</th><th class="num">增減</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title" style="margin-bottom:10px">美國重要總經行事曆（台灣時間）</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="table-chips-macro">
+              <thead><tr><th>日期</th><th>事件</th><th class="num">預期</th><th class="num">前值</th><th>影響</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: DISPOSITION WATCH ==================== -->
+    <section id="view-disposition" class="app-view hidden">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow">OFFICIAL DATA · DISPOSITION WATCH</p>
+          <h1>處置預測 · 條件試算</h1>
+          <p class="page-hero-desc">追蹤接近注意／處置門檻個股、目前處置中名單及下一交易日即將出關標的。</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="field">
+          <label for="disp-search">搜尋代號或名稱</label>
+          <input type="text" id="disp-search" class="input input-sm" placeholder="例如：3324 或 雙鴻">
+        </div>
+        <div class="field">
+          <label for="disp-market">市場別</label>
+          <select id="disp-market" class="select select-sm">
+            <option value="all">全部市場</option>
+            <option value="上市">上市</option>
+            <option value="上櫃">上櫃</option>
+          </select>
+        </div>
+        <div class="segmented" id="disp-tabs">
+          <button class="seg-btn active" data-disp-tab="risk">風險股 (5)</button>
+          <button class="seg-btn" data-disp-tab="active">處置中 (2)</button>
+          <button class="seg-btn" data-disp-tab="release">次日出處置 (1)</button>
+        </div>
+      </div>
+
+      <div class="disp-grid" id="disp-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW: SELF REPORTS ==================== -->
+    <section id="view-self-reports" class="app-view hidden">
+      <div class="page-hero">
+        <div>
+          <p class="eyebrow">EARNINGS · OFFICIAL ANNOUNCEMENTS</p>
+          <h1>自結追蹤 · EPS 與預估 PE</h1>
+          <p class="page-hero-desc">整理注意交易要求與公司主動公布之自結獲利公告，並自動試算全年 EPS 與預估本益比。</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="field">
+          <label for="sr-search">搜尋代號或名稱</label>
+          <input type="text" id="sr-search" class="input input-sm" placeholder="例如：5388 或 中磊">
+        </div>
+        <div class="field">
+          <label for="sr-type">公告類型</label>
+          <select id="sr-type" class="select select-sm">
+            <option value="all">全部自結公告</option>
+            <option value="注意交易要求">注意交易要求</option>
+            <option value="公司主動公布">公司主動公布</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sr-status">資料狀態</label>
+          <select id="sr-status" class="select select-sm">
+            <option value="all">全部狀態</option>
+            <option value="可計算 PE">可計算 PE</option>
+            <option value="預估 EPS 非正數">預估 EPS 非正數</option>
+          </select>
+        </div>
+        <button class="btn btn-sm" id="sr-clear">清除篩選</button>
+      </div>
+
+      <div class="panel">
+        <div class="table-wrap">
+          <table class="data-table" id="table-self-reports">
+            <thead>
+              <tr>
+                <th>公告日期</th>
+                <th>代號 / 名稱</th>
+                <th>類型</th>
+                <th>狀態</th>
+                <th class="num">單月 EPS</th>
+                <th class="num">近一季 EPS</th>
+                <th class="num">TTM EPS</th>
+                <th class="num">預估全年 EPS</th>
+                <th class="num">預估 PE</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    市場工作台 Market Desk · 靜態示範版（可直接部署於 GitHub Pages 分享） · 資料為前端即時生成與範例快照，僅供介面功能展示與研究參考，不構成投資建議。
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+  <div class="modal-backdrop hidden" id="modal-xq-def" role="dialog" aria-modal="true" aria-labelledby="modal-xq-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">TRADE SIZE CLASSIFICATION</p>
+          <h2 id="modal-xq-title">XQ 大小單定義</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-xq-def">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;color:var(--text-soft);font-size:13px" id="xq-def-note">依當日開盤價區間決定單筆成交金額（萬元）之大小單分類門檻，高亮列為目前載入個股適用標準。</p>
+        <div class="table-wrap">
+          <table class="data-table" id="xq-def-table">
+            <thead>
+              <tr>
+                <th>開盤價區間（元）</th>
+                <th class="num">中單門檻（萬）</th>
+                <th class="num">大單門檻（萬）</th>
+                <th class="num">特大單門檻（萬）</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-data-status" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">SYSTEM STATUS</p>
+          <h2>資料狀態</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-data-status">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:grid;gap:10px;font-size:13px">
+          <div class="info-banner" style="margin:0"><span>資料庫最新 Tick 日期</span><strong class="mono">2026-12-31</strong></div>
+          <div class="info-banner" style="margin:0"><span>資料來源模式</span><strong class="text-amber">前端模擬引擎（無需後端）</strong></div>
+          <div class="info-banner" style="margin:0"><span>更新狀態</span><strong style="color:var(--teal)">正常運作</strong></div>
+          <p style="color:var(--muted);margin:6px 0 0">本專案為可分享之純靜態網站版本，內建多檔台股高擬真 Tick / 五檔、TXF 選擇權 ATM、籌碼、處置預測與自結追蹤範例資料。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-app-install" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">PWA INSTALL</p>
+          <h2>安裝至手機主畫面</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-app-install">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="install-grid">
+          <div class="install-box">
+            <h3>iPhone / iPad (Safari)</h3>
+            <ol>
+              <li>使用 Safari 開啟本網站</li>
+              <li>點擊底部工具列的「分享」圖示</li>
+              <li>選擇「加入主畫面」並確認名稱</li>
+            </ol>
+          </div>
+          <div class="install-box">
+            <h3>Android (Chrome)</h3>
+            <ol>
+              <li>使用 Chrome 開啟本網站</li>
+              <li>點擊右上角「⋮」選單</li>
+              <li>選擇「安裝應用程式」或「加到主畫面」</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-watchlist" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">LIVE SUBSCRIPTION WATCHLIST</p>
+          <h2>今日訂閱清單（範例 20 檔）</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-watchlist">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="text" id="watchlist-search" class="input input-sm" placeholder="搜尋代號或名稱..." style="width:240px;margin-bottom:12px">
+        <div class="table-wrap">
+          <table class="data-table" id="watchlist-table">
+            <thead>
+              <tr>
+                <th>排行</th>
+                <th>代號</th>
+                <th>名稱</th>
+                <th>市場</th>
+                <th class="num">Tick／五檔筆數</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-generic" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow" id="generic-modal-eyebrow">DETAILS</p>
+          <h2 id="generic-modal-title">詳細說明</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-generic">✕</button>
+      </div>
+      <div class="modal-body" id="generic-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

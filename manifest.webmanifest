@@ -1,0 +1,10 @@
+{
+  "name": "市場工作台 Market Desk",
+  "short_name": "市場工作台",
+  "description": "台股盤後回放、實盤回放、選擇權 ATM / GEX / VEX、盤後籌碼、處置預測與自結追蹤工作台",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1018",
+  "theme_color": "#101a26",
+  "icons": []
+}
