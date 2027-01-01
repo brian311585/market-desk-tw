@@ -56,10 +56,10 @@
   <div class="status-strip">
     <div class="status-strip-inner">
       <span><span class="status-dot ok"></span><span id="status-mode-label">歷史行情</span></span>
-      <button class="status-pill interactive" id="btn-data-source">Shioaji 模擬回放</button>
+      <button class="status-pill interactive" id="btn-data-source">TWSE 官方資料</button>
       <button class="status-link" id="btn-xq-def">XQ 單別定義 ↗</button>
-      <button class="status-pill interactive" id="btn-data-status">資料狀態 · 更新正常 ▾</button>
-      <span class="demo-badge" title="此靜態版本使用內建高擬真模擬資料，無需後端即可直接分享與體驗全部功能">離線示範版</span>
+      <button class="status-pill interactive" id="btn-data-status">資料狀態 · 載入中 ▾</button>
+      <span class="demo-badge" id="live-source-badge" title="透過 GitHub Actions 自動抓取 TWSE 官方開放資料並更新快照">連線中...</span>
     </div>
   </div>
 
@@ -552,8 +552,8 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <span class="kpi-label">加權指數 TAIEX</span>
-          <div class="kpi-value up">38,835.27</div>
-          <div class="kpi-meta">+182.45 (+0.47%) · 成交 4,682.5 億</div>
+          <div class="kpi-value" id="chips-kpi-taiex">38,835.27</div>
+          <div class="kpi-meta" id="chips-kpi-taiex-meta">+182.45 (+0.47%) · 成交 4,682.5 億</div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">櫃買指數 TPEx</span>
@@ -562,8 +562,8 @@
         </div>
         <div class="kpi-card">
           <span class="kpi-label">三大法人現貨合計</span>
-          <div class="kpi-value up">+243.8<span class="kpi-unit">億</span></div>
-          <div class="kpi-meta">外資 +212.5 億 · 投信 +43.4 億</div>
+          <div class="kpi-value" id="chips-kpi-inst">+243.8<span class="kpi-unit">億</span></div>
+          <div class="kpi-meta" id="chips-kpi-inst-meta">外資 +212.5 億 · 投信 +43.4 億</div>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">外資台指期淨部位</span>
@@ -752,10 +752,12 @@
       </div>
       <div class="modal-body">
         <div style="display:grid;gap:10px;font-size:13px">
-          <div class="info-banner" style="margin:0"><span>資料庫最新 Tick 日期</span><strong class="mono">2026-12-31</strong></div>
-          <div class="info-banner" style="margin:0"><span>資料來源模式</span><strong class="text-amber">前端模擬引擎（無需後端）</strong></div>
-          <div class="info-banner" style="margin:0"><span>更新狀態</span><strong style="color:var(--teal)">正常運作</strong></div>
-          <p style="color:var(--muted);margin:6px 0 0">本專案為可分享之純靜態網站版本，內建多檔台股高擬真 Tick / 五檔、TXF 選擇權 ATM、籌碼、處置預測與自結追蹤範例資料。</p>
+          <div class="info-banner" style="margin:0"><span>資料庫最新交易日</span><strong class="mono" id="status-market-date">2026-12-31</strong></div>
+          <div class="info-banner" style="margin:0"><span>資料來源模式</span><strong style="color:var(--teal)" id="status-source-mode">TWSE 官方開放資料快照</strong></div>
+          <div class="info-banner" style="margin:0"><span>最後更新時間</span><strong class="mono" id="status-updated-at">--</strong></div>
+          <div id="status-endpoint-list" style="display:grid;gap:6px;font-size:12px;color:var(--text-soft)"></div>
+          <button class="btn btn-primary btn-sm" id="btn-refresh-snapshot">重新整理即時快照</button>
+          <p style="color:var(--muted);margin:4px 0 0;font-size:12px">本專案透過 GitHub Actions 定時抓取 TWSE 官方 API（MIS 五檔、三大法人、融資融券、加權指數與處置公告）更新至 <code>data/live_snapshot.json</code>；盤中逐筆回放則以官方開/高/低/收/五檔為錨點模擬呈現。</p>
         </div>
       </div>
     </div>

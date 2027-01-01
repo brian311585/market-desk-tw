@@ -851,11 +851,95 @@ function bindEvents() {
   });
 }
 
+function updateLiveStatusUI(snapshot, ok) {
+  const badge = $('#live-source-badge');
+  const statusPill = $('#btn-data-status');
+  if (ok && snapshot) {
+    badge.textContent = `TWSE 官方資料 · ${snapshot.marketDate || '已連線'}`;
+    badge.style.background = 'rgba(61, 214, 174, 0.14)';
+    badge.style.borderColor = 'rgba(61, 214, 174, 0.38)';
+    badge.style.color = '#3dd6ae';
+    statusPill.textContent = '資料狀態 · 官方連線正常 ▾';
+    $('#status-market-date').textContent = snapshot.marketDate || '--';
+    $('#status-source-mode').textContent = snapshot.source || 'TWSE 官方開放資料';
+    $('#status-updated-at').textContent = snapshot.updatedAt || '--';
+    const listEl = $('#status-endpoint-list');
+    if (listEl && snapshot.status) {
+      listEl.innerHTML = Object.entries(snapshot.status)
+        .map(([k, v]) => `<div class="info-banner" style="margin:0;padding:6px 10px"><span>${k}</span><strong class="mono">${v}</strong></div>`)
+        .join('');
+    }
+  } else {
+    badge.textContent = '離線示範版';
+    statusPill.textContent = '資料狀態 · 模擬備援 ▾';
+    $('#status-source-mode').textContent = '前端模擬引擎（無需後端）';
+  }
+}
+
+function updateChipsKpis() {
+  const t = CHIPS_DATA.taiex;
+  if (t && t.close) {
+    const tEl = $('#chips-kpi-taiex');
+    if (tEl) {
+      tEl.textContent = Number(t.close).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      tEl.className = `kpi-value ${t.change >= 0 ? 'up' : 'down'}`;
+    }
+    const tmEl = $('#chips-kpi-taiex-meta');
+    if (tmEl) {
+      tmEl.textContent = `${t.change >= 0 ? '+' : ''}${t.change.toFixed(2)} (${t.pct >= 0 ? '+' : ''}${t.pct.toFixed(2)}%) · 成交 ${t.volume}`;
+    }
+  }
+  const totalRow = CHIPS_DATA.spotInstitutional.find((r) => r.name.includes('合計'));
+  const foreignRow = CHIPS_DATA.spotInstitutional.find((r) => r.name.includes('外資'));
+  const trustRow = CHIPS_DATA.spotInstitutional.find((r) => r.name.includes('投信'));
+  if (totalRow) {
+    const el = $('#chips-kpi-inst');
+    if (el) {
+      el.innerHTML = `${totalRow.net >= 0 ? '+' : ''}${totalRow.net.toFixed(1)}<span class="kpi-unit">億</span>`;
+      el.className = `kpi-value ${totalRow.net >= 0 ? 'up' : 'down'}`;
+    }
+    const mEl = $('#chips-kpi-inst-meta');
+    if (mEl) {
+      mEl.textContent = `外資 ${foreignRow ? (foreignRow.net >= 0 ? '+' : '') + foreignRow.net.toFixed(1) : '--'} 億 · 投信 ${trustRow ? (trustRow.net >= 0 ? '+' : '') + trustRow.net.toFixed(1) : '--'} 億`;
+    }
+  }
+}
+
+async function fetchLiveSnapshot(reloadCurrent = false) {
+  try {
+    const res = await fetch(`./data/live_snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const snapshot = await res.json();
+    applyLiveSnapshot(snapshot);
+    updateLiveStatusUI(snapshot, true);
+    updateChipsKpis();
+    if (reloadCurrent && state.dataset) {
+      loadReplay(state.dataset.stock.code, snapshot.marketDate || state.dataset.date, 13 * 3600 + 30 * 60);
+      renderChipsView();
+      renderDispositionView();
+    }
+    return true;
+  } catch (err) {
+    console.warn('Live snapshot unavailable, using built-in demo data:', err);
+    updateLiveStatusUI(null, false);
+    return false;
+  }
+}
+
 // Bootstrap
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   initSelectors();
   bindEvents();
-  loadReplay('2330', $('#select-day').value, 10 * 3600);
+  const refreshBtn = $('#btn-refresh-snapshot');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => fetchLiveSnapshot(true));
+  }
+
+  // Load real TWSE snapshot first, then render replay anchored to real closing quote & 5-level book
+  const ok = await fetchLiveSnapshot(false);
+  const initialDate = ok && LIVE_SNAPSHOT && LIVE_SNAPSHOT.marketDate ? LIVE_SNAPSHOT.marketDate : $('#select-day').value;
+  loadReplay('2330', initialDate, ok ? 13 * 3600 + 30 * 60 : 10 * 3600);
+  updateChipsKpis();
 
   const hashView = window.location.hash.replace(/^#\/?/, '');
   const validViews = ['replay', 'live', 'atm', 'atm-research', 'chips', 'disposition', 'self-reports'];

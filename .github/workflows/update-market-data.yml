@@ -1,0 +1,39 @@
+name: Update TWSE Market Data
+
+on:
+  schedule:
+    # Weekdays 09:05 - 14:35 TST (01:05 - 06:35 UTC) every 30 minutes
+    - cron: "5,35 1-6 * * 1-5"
+    # Post-market close institutional & margin summary at 17:30 TST (09:30 UTC)
+    - cron: "30 9 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch official TWSE market snapshot
+        run: python3 scripts/fetch_market_data.py
+
+      - name: Commit updated snapshot if changed
+        run: |
+          if git diff --quiet data/live_snapshot.json; then
+            echo "No changes in market data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live_snapshot.json
+          git commit -m "chore(data): update TWSE live market snapshot"
+          git push

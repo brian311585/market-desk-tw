@@ -123,7 +123,58 @@ function buildOrderBook(midPrice, rng, prevBook) {
   return { bids, asks, bidSum, askSum };
 }
 
+let LIVE_SNAPSHOT = null;
+
+function applyLiveSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  LIVE_SNAPSHOT = snapshot;
+
+  // Merge real TWSE quotes into STOCK_CATALOG
+  if (snapshot.quotes) {
+    Object.values(snapshot.quotes).forEach((q) => {
+      if (!q || !q.code) return;
+      const existing = STOCK_CATALOG[q.code] || {};
+      STOCK_CATALOG[q.code] = {
+        ...existing,
+        code: q.code,
+        name: q.name || existing.name || `台股 ${q.code}`,
+        market: existing.market || '上市',
+        basePrice: q.price || q.refPrice || existing.basePrice || 100,
+        volatility: existing.volatility || 0.0016,
+        baseVol: existing.baseVol || 16,
+        sector: existing.sector || '上市'
+      };
+    });
+  }
+
+  // Merge real TWSE TAIEX, institutional flows, and credit into CHIPS_DATA
+  if (snapshot.marketDate) CHIPS_DATA.date = snapshot.marketDate;
+  if (snapshot.taiex && snapshot.taiex.close) {
+    CHIPS_DATA.taiex = {
+      close: snapshot.taiex.close,
+      change: snapshot.taiex.change,
+      pct: snapshot.taiex.pct,
+      volume: `${Number(snapshot.taiex.tradeValueYi || 0).toLocaleString()} 億`
+    };
+  }
+  if (Array.isArray(snapshot.spotInstitutional) && snapshot.spotInstitutional.length) {
+    CHIPS_DATA.spotInstitutional = snapshot.spotInstitutional;
+  }
+  if (Array.isArray(snapshot.credit) && snapshot.credit.length) {
+    CHIPS_DATA.credit = snapshot.credit;
+  }
+
+  // Replace active disposition stocks with real official TWSE announcements when available
+  if (Array.isArray(snapshot.disposition) && snapshot.disposition.length) {
+    const nonActive = DISPOSITION_DATA.filter((x) => x.category !== 'active');
+    DISPOSITION_DATA.length = 0;
+    DISPOSITION_DATA.push(...nonActive, ...snapshot.disposition);
+  }
+  return true;
+}
+
 function generateReplayDataset(code, dateStr) {
+  const realQuote = LIVE_SNAPSHOT && LIVE_SNAPSHOT.quotes ? LIVE_SNAPSHOT.quotes[code] : null;
   const info = STOCK_CATALOG[code] || {
     code,
     name: `台股 ${code}`,
@@ -134,9 +185,12 @@ function generateReplayDataset(code, dateStr) {
     sector: '綜合'
   };
   const rng = createRng(`${code}-${dateStr}-replay`);
-  const refPrice = roundToTick(info.basePrice * (0.97 + rng() * 0.06));
-  const openShift = (rng() - 0.48) * 0.018;
-  const openPrice = roundToTick(refPrice * (1 + openShift));
+  const useReal = Boolean(realQuote && realQuote.refPrice);
+  const refPrice = useReal ? realQuote.refPrice : roundToTick(info.basePrice * (0.97 + rng() * 0.06));
+  const openPrice = useReal && realQuote.open ? realQuote.open : roundToTick(refPrice * (1 + (rng() - 0.48) * 0.018));
+  const targetClose = useReal && realQuote.price ? realQuote.price : openPrice;
+  const realLow = useReal && realQuote.low ? realQuote.low : refPrice * 0.905;
+  const realHigh = useReal && realQuote.high ? realQuote.high : refPrice * 1.095;
   const tier = getXqTier(openPrice);
 
   const events = [];
@@ -169,11 +223,15 @@ function generateReplayDataset(code, dateStr) {
 
   // 2) Intraday trading (09:00:00 ~ 13:30:00)
   // Sample every 10s for compact yet smooth replay (1,620 frames + trades)
+  const totalSecSpan = 4.5 * 3600;
   for (let sec = 9 * 3600; sec <= 13 * 3600 + 30 * 60; sec += 10) {
     const isTrade = sec === 9 * 3600 || rng() < 0.58;
-    const drift = Math.sin((sec - 9 * 3600) / 3600) * 0.00018;
-    const step = (rng() - 0.502 + drift) * info.volatility * price;
-    price = roundToTick(Math.max(refPrice * 0.905, Math.min(refPrice * 1.095, price + step)));
+    const progress = (sec - 9 * 3600) / totalSecSpan;
+    const pull = useReal ? (targetClose - price) * (0.004 + progress * 0.03) : Math.sin((sec - 9 * 3600) / 3600) * 0.00018 * price;
+    const step = (rng() - 0.502) * info.volatility * price + pull;
+    const minBound = useReal ? realLow : refPrice * 0.905;
+    const maxBound = useReal ? realHigh : refPrice * 1.095;
+    price = roundToTick(Math.max(minBound, Math.min(maxBound, price + step)));
     const ob = buildOrderBook(price, rng, prevBook);
     prevBook = ob;
 
@@ -229,6 +287,31 @@ function generateReplayDataset(code, dateStr) {
         orderBook: ob,
         status: '盤中'
       });
+    }
+  }
+
+  // Anchor final frame to real TWSE official quote & 5-level order book when available
+  if (useReal && events.length) {
+    const lastEv = events[events.length - 1];
+    lastEv.price = targetClose;
+    if (realQuote.volume > 0) lastEv.cumVol = realQuote.volume;
+    if (Array.isArray(realQuote.bids) && realQuote.bids.length === 5 && Array.isArray(realQuote.asks) && realQuote.asks.length === 5) {
+      const bids = realQuote.bids.map((b, i) => ({
+        price: b.price,
+        qty: b.qty,
+        diff: lastEv.orderBook.bids[i] ? b.qty - lastEv.orderBook.bids[i].qty : 0
+      }));
+      const asks = realQuote.asks.map((a, i) => ({
+        price: a.price,
+        qty: a.qty,
+        diff: lastEv.orderBook.asks[i] ? a.qty - lastEv.orderBook.asks[i].qty : 0
+      }));
+      lastEv.orderBook = {
+        bids,
+        asks,
+        bidSum: bids.reduce((s, x) => s + x.qty, 0),
+        askSum: asks.reduce((s, x) => s + x.qty, 0)
+      };
     }
   }
 
