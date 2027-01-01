@@ -436,43 +436,112 @@ function renderDispositionView() {
     grid.innerHTML = '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted)">沒有符合條件的標的</div>';
     return;
   }
+  // Update tab counts dynamically
+  const counts = {
+    risk: DISPOSITION_DATA.filter((x) => x.category === 'risk').length,
+    active: DISPOSITION_DATA.filter((x) => x.category === 'active').length,
+    release: DISPOSITION_DATA.filter((x) => x.category === 'release').length
+  };
+  $$('#disp-tabs .seg-btn').forEach((btn) => {
+    const key = btn.dataset.dispTab;
+    const label = key === 'risk' ? '風險股' : key === 'active' ? '處置中' : '次日出處置';
+    btn.textContent = `${label} (${counts[key] || 0})`;
+  });
+
   grid.innerHTML = rows
-    .map(
-      (r) => `<div class="disp-card">
+    .map((r) => {
+      const pCls = r.changePct >= 0 ? 'up' : 'down';
+      const predictTitle = r.predictTitle || (r.category === 'active' ? `處置中 · ${r.measures || '人工管制撮合'}` : r.category === 'release' ? '下一交易日出處置' : `最快還需 ${r.daysLeft} 個交易日達標`);
+      const predictLines = r.category === 'risk'
+        ? `<div class="disp-predict-line">${r.triggerDate || '下一交易日'} 收盤達標，才可能觸發處置</div>
+           <div class="disp-predict-line">最早實施 ${r.effectiveDate || '待公告'}（以官方公告為準）</div>
+           <div class="disp-predict-note">依一般交易方式試算；特殊措施以公告為準</div>`
+        : `<div class="disp-predict-line">${r.period ? `處置期間：${r.period}` : (r.reason || '以官方公告為準')}</div>`;
+      const priceText = r.price > 0 ? r.price.toLocaleString('en-US') : '--';
+      const pctText = r.price > 0 ? `${r.changePct >= 0 ? '+' : ''}${r.changePct.toFixed(2)}%` : (r.measures || '官方公告');
+      const volText = r.vol > 0 ? r.vol.toLocaleString() : '--';
+
+      return `<div class="disp-card">
         <div class="disp-card-head">
+          <div class="disp-card-title">${r.name}<span class="disp-card-code">${r.code}</span></div>
+          <span class="badge badge-muted">${r.market}</span>
+        </div>
+
+        <div class="disp-price-row">
           <div>
-            <div class="disp-card-title">${r.code} ${r.name}</div>
-            <div style="margin-top:3px;display:flex;gap:6px">
-              <span class="badge badge-muted">${r.market}</span>
-              <span class="badge ${r.category === 'risk' ? 'badge-amber' : r.category === 'active' ? 'badge-red' : 'badge-green'}">
-                ${r.category === 'risk' ? `最快 ${r.daysLeft} 天` : r.category === 'active' ? `處置中 (${r.daysLeft}天)` : '次日出處置'}
-              </span>
-            </div>
+            <div class="disp-price-main ${pCls}">${priceText}</div>
+            <div class="disp-price-pct ${pCls}">${pctText}</div>
           </div>
-          <div class="mono ${r.changePct >= 0 ? 'up' : 'down'}" style="font-size:15px;font-weight:600">
-            ${r.price} (${r.changePct >= 0 ? '+' : ''}${r.changePct}%)
+          <div class="disp-vol-box">
+            <div class="disp-vol-label">成交量（張）</div>
+            <div class="disp-vol-val">${volText}</div>
           </div>
         </div>
-        <div class="disp-card-stats">
-          <div><div class="disp-stat-label">累積注意次數</div><div class="disp-stat-val">${r.notices} 次</div></div>
-          <div><div class="disp-stat-label">觸發參考價</div><div class="disp-stat-val">${r.triggerPrice ? r.triggerPrice : '-'}</div></div>
-          <div><div class="disp-stat-label">當日成交量</div><div class="disp-stat-val">${r.vol.toLocaleString()}</div></div>
+
+        <div class="disp-predict-box">
+          <div class="disp-predict-title">${predictTitle}</div>
+          ${predictLines}
         </div>
-        <button class="btn btn-sm" data-disp-code="${r.code}">條件說明 ↗</button>
-      </div>`
-    )
+
+        ${r.accumText ? `<div class="disp-accum-line">${r.accumText}</div>` : ''}
+
+        ${
+          r.nextStep
+            ? `<div class="disp-next-block">
+                <div class="disp-next-title">下一步：${r.nextStep}</div>
+                ${r.nextPathDesc ? `<p class="disp-next-desc">${r.nextPathDesc}</p>` : ''}
+                ${r.recentNotice ? `<p class="disp-next-desc">${r.recentNotice}</p>` : ''}
+              </div>`
+            : ''
+        }
+
+        <div>
+          <div class="disp-trigger-label">${r.triggerDate ? `${r.triggerDate} 收盤觸發價 · 條件式` : '處置狀態說明'}</div>
+          <div class="disp-trigger-box">
+            <div class="disp-trigger-title">${r.triggerRange || (r.triggerPrice ? `參考觸發價 ${r.triggerPrice} 元` : '以官方公告為準')}</div>
+            <div class="disp-trigger-sub">${r.triggerSub || '條件試算路徑'}</div>
+          </div>
+        </div>
+
+        ${r.triggerNote ? `<p class="disp-footnote">${r.triggerNote}</p>` : ''}
+
+        <div class="disp-card-footer">
+          <div class="disp-footer-meta">${r.footerMeta || '官方資料 · 處置觀察'}</div>
+          <button class="btn btn-sm" data-disp-code="${r.code}">條件說明 ↗</button>
+        </div>
+      </div>`;
+    })
     .join('');
 
   $$('[data-disp-code]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const item = DISPOSITION_DATA.find((x) => x.code === btn.dataset.dispCode);
       if (!item) return;
-      $('#generic-modal-eyebrow').textContent = 'CONDITIONAL SCENARIOS';
-      $('#generic-modal-title').textContent = `${item.code} ${item.name} · 處置條件說明`;
+      $('#generic-modal-eyebrow').textContent = `${item.name} ${item.code} · CONDITIONAL SCENARIOS`;
+      $('#generic-modal-title').textContent = '進處置還差什麼？';
       $('#generic-modal-body').innerHTML = `
-        <p style="font-size:13.5px;line-height:1.7;color:var(--text-soft)">${item.reason}</p>
-        <div class="info-banner"><span>累積注意次數</span><strong class="mono">${item.notices} 次</strong></div>
-        <div class="info-banner"><span>預估觸發價位</span><strong class="mono">${item.triggerPrice ? item.triggerPrice + ' 元' : '已處置或即將解除'}</strong></div>
+        <div class="disp-detail-list">
+          <div class="disp-detail-section">
+            <div class="disp-detail-heading">已累積</div>
+            <div class="disp-detail-text">${item.accumDetail || item.accumText || `累積注意 ${item.notices} 次`}</div>
+          </div>
+          <div class="disp-detail-section">
+            <div class="disp-detail-heading">下一交易日 ${item.triggerDate || ''}</div>
+            <div class="disp-detail-text">${item.nextStep || item.reason || '依官方公告為準'}</div>
+          </div>
+          <div class="disp-detail-section">
+            <div class="disp-detail-heading">累計路徑</div>
+            <div class="disp-detail-text">${item.nextPathShort || item.nextPathDesc || '依處置規則累計'}</div>
+          </div>
+          <div class="disp-detail-section">
+            <div class="disp-detail-heading">價格試算</div>
+            <div class="disp-detail-text">${item.triggerRange || (item.triggerPrice ? `參考價 ${item.triggerPrice} 元` : '以官方公告為準')}</div>
+          </div>
+          <div class="disp-detail-section">
+            <div class="disp-detail-heading">門檻假設</div>
+            <div class="disp-detail-text">${item.assumption || '其他股票漲跌及財報採基準情境；仍須符合大盤／同業比較、適用股數與該款其他條件。'}</div>
+          </div>
+        </div>
       `;
       openModal('modal-generic');
     });
@@ -907,22 +976,20 @@ function updateChipsKpis() {
 }
 
 function renderFirecrawlNews() {
+  const panelEl = $('#firecrawl-news-panel');
   const listEl = $('#firecrawl-news-list');
   const badgeEl = $('#firecrawl-status-badge');
   const subEl = $('#firecrawl-news-subtitle');
-  if (!listEl) return;
+  if (!panelEl || !listEl) return;
 
   const fc = FIRECRAWL_SNAPSHOT;
   if (!fc || !fc.newsAndPages || !fc.newsAndPages.length) {
-    if (badgeEl) {
-      badgeEl.textContent = fc && fc.configured === false ? '待設定 API Key' : 'Firecrawl 已連線（尚無資料）';
-      badgeEl.className = 'badge badge-amber';
-    }
-    listEl.innerHTML = `<div class="info-banner" style="margin:0;color:var(--muted)">
-      尚未抓取 Firecrawl 資料。請在 GitHub Repo 的 <code>Settings → Secrets → Actions</code> 新增 <code>FIRECRAWL_API_KEY</code>，接著執行 <code>Update TWSE Market Data</code> 工作流，即會自動更新 MOPS 自結公告、TAIFEX 期權統計與財經新聞摘要。
-    </div>`;
+    panelEl.classList.add('hidden');
+    listEl.innerHTML = '';
     return;
   }
+
+  panelEl.classList.remove('hidden');
 
   if (badgeEl) {
     badgeEl.textContent = `Firecrawl · 已擷取 ${fc.newsAndPages.length} 則`;

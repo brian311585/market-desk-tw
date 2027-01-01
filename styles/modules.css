@@ -409,19 +409,19 @@
 
 .disp-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
 }
 
 .disp-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 15px;
+  border-radius: var(--radius-lg);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  transition: border-color 0.15s ease;
+  gap: 14px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .disp-card:hover {
@@ -431,34 +431,192 @@
 .disp-card-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
 .disp-card-title {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
-.disp-card-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  background: var(--bg-elevated);
-  padding: 9px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(36, 48, 68, 0.6);
+.disp-card-code {
+  font-family: var(--font-mono);
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+  margin-left: 6px;
 }
 
-.disp-stat-label {
-  font-size: 11px;
+.disp-price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.disp-price-main {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.disp-price-pct {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.disp-vol-box {
+  text-align: right;
+}
+
+.disp-vol-label {
+  font-size: 12px;
   color: var(--muted);
 }
 
-.disp-stat-val {
+.disp-vol-val {
   font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.disp-predict-box {
+  background: rgba(124, 102, 185, 0.18);
+  border: 1px solid rgba(185, 160, 255, 0.3);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.disp-predict-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #dfd3ff;
+  line-height: 1.4;
+}
+
+.disp-predict-line {
   font-size: 13px;
-  font-weight: 600;
+  color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.disp-predict-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.disp-accum-line {
+  font-size: 13px;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.disp-next-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.disp-next-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.disp-next-desc {
+  font-size: 13px;
+  color: var(--text-soft);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.disp-trigger-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.disp-trigger-box {
+  background: rgba(245, 185, 91, 0.12);
+  border: 1px solid rgba(245, 185, 91, 0.38);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.disp-trigger-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffd584;
+  line-height: 1.4;
+}
+
+.disp-trigger-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.disp-footnote {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.disp-card-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.disp-footer-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.disp-detail-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.disp-detail-section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.disp-detail-section:first-child {
+  padding-top: 4px;
+}
+
+.disp-detail-section:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.disp-detail-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--blue);
+  margin-bottom: 6px;
+}
+
+.disp-detail-text {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.65;
 }
 
 /* Notice banner */
